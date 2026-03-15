@@ -22,3 +22,5 @@ cache/
 db_conf.py  # Assuming this contains sensitive information
 API接口规范文档.md.bak
 package-lock.json # If not needed in version control
+node_modules/
+dist/
