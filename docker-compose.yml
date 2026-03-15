@@ -1,0 +1,41 @@
+services:
+  # 后端服务 (FastAPI)
+  backend:
+    build: .
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql://user:password@db:5432/dbname # 示例环境变量
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+  # 前端服务 (Vue + Nginx)
+  frontend:
+    build: ./xwzx-news
+    ports:
+      - "80:80"
+    restart: always
+    depends_on:
+      - backend
+    networks:
+      - app-network
+
+  # 数据库服务 (可选，假设您需要数据库)
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=dbname
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  db-data:

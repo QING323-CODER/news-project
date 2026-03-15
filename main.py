@@ -8,7 +8,7 @@ from utils.exception_handers import register_exception_handlers
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from routers import news_routers, users_routers, favorite_routers, history_routers
-from db_conf import init_db
+from db_conf import init_db, redis_client as get_redis
 from utils.response import success_response
 import anyio
 import uvicorn
@@ -49,7 +49,7 @@ def read_root():
 @app.get("/api/redis/ping")
 async def redis_ping():
     r = get_redis()
-    ok = await anyio.to_thread.run_sync(r.ping)
+    ok = await r.ping()
     return success_response(message="PONG" if ok else "Redis未响应", data={"ok": bool(ok)})
 
 if __name__ == "__main__":
