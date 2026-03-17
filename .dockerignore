@@ -5,8 +5,6 @@ __pycache__/
 Dockerfile
 docker-compose.yml
 .env
-db_conf.py
 API接口规范文档.md.bak
-cache/
 node_modules/
 xwzx-news/

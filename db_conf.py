@@ -4,11 +4,19 @@ from typing import Any
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession, create_async_engine
 import redis.asyncio as redis
 
-ASYNC_DATABASE_URL = "mysql+aiomysql://root:123456@localhost:3306/news_app?charset=utf8mb4"
+# 优先从环境变量读取配置，如果没有则使用默认值
+# 在 Docker 环境下，我们通常通过环境变量来配置数据库和 Redis 地址
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = os.getenv("DB_PORT", "3306")
+DB_USER = os.getenv("DB_USER", "root")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "123456")
+DB_NAME = os.getenv("DB_NAME", "news_app")
 
-REDIS_HOST="localhost"
-REDIS_PORT = 6379
-REDIS_DB=0
+ASYNC_DATABASE_URL = f"mysql+aiomysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
+
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
+REDIS_DB = int(os.getenv("REDIS_DB", 0))
 redis_client = redis.Redis(
     host=REDIS_HOST,#redis默认主机
     port=REDIS_PORT,#redis默认端口

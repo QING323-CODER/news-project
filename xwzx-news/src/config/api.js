@@ -5,8 +5,8 @@
 
 // API基础URL配置
 export const apiConfig = {
-  // 后端API基础URL
-  baseURL: 'http://127.0.0.1:8000',
+  // 统一使用 /api 前缀，由 Vite 或 Nginx 负责转发
+  baseURL: '/api',
 }
 
 export const aiChatConfig = {

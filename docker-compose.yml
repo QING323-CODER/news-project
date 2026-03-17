@@ -4,9 +4,17 @@ services:
     build: .
     restart: always
     environment:
-      - DATABASE_URL=postgresql://user:password@db:5432/dbname # 示例环境变量
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=root
+      - DB_PASSWORD=123456
+      - DB_NAME=news_app
+      - REDIS_HOST=redis
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     networks:
       - app-network
 
@@ -21,15 +29,27 @@ services:
     networks:
       - app-network
 
-  # 数据库服务 (可选，假设您需要数据库)
+  # MySQL 数据库服务
   db:
-    image: postgres:15-alpine
+    image: mysql:8.0
+    restart: always
     environment:
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=dbname
+      - MYSQL_ROOT_PASSWORD=123456
+      - MYSQL_DATABASE=news_app
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p123456"]
+      timeout: 20s
+      retries: 10
+      interval: 10s
+    networks:
+      - app-network
+
+  # Redis 缓存服务
+  redis:
+    image: redis:alpine
+    restart: always
     networks:
       - app-network
 
@@ -38,4 +58,4 @@ networks:
     driver: bridge
 
 volumes:
-  db-data:
+  mysql-data:

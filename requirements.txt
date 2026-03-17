@@ -3,3 +3,10 @@ uvicorn
 sqlalchemy
 pydantic
 redis
+aiomysql
+pymysql
+cryptography
+python-multipart
+python-jose[cryptography]
+passlib[bcrypt]
+anyio
