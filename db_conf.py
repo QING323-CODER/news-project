@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession, create_asyn
 import redis.asyncio as redis
 
 # 优先从环境变量读取配置，如果没有则使用默认值
-# 在 Docker 环境下，我们通常通过环境变量来配置数据库和 Redis 地址
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "3306")
 DB_USER = os.getenv("DB_USER", "root")
