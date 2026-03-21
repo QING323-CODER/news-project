@@ -14,7 +14,8 @@ async def http_exception_handler(request:Request,exc:HTTPException):
             "code":exc.status_code,
             "message":exc.detail,
             "data":None
-        }
+        },
+        media_type="application/json; charset=utf-8",
     )
 
 async def integrity_error_handler(request:Request,exc:IntegrityError):
@@ -38,7 +39,8 @@ async def integrity_error_handler(request:Request,exc:IntegrityError):
             "code":400,
             "message":detail,
             "data":error_data
-        }
+        },
+        media_type="application/json; charset=utf-8",
     )
 
 async def sqlalchemy_error_handler(request:Request,exc:SQLAlchemyError):
@@ -56,7 +58,8 @@ async def sqlalchemy_error_handler(request:Request,exc:SQLAlchemyError):
             "code":500, 
             "message":"数据库操作错误",
             "data":error_data
-        }
+        },
+        media_type="application/json; charset=utf-8",
     )
 
 async def general_exception_handler(request:Request,exc:Exception):
@@ -74,5 +77,6 @@ async def general_exception_handler(request:Request,exc:Exception):
             "code":500, 
             "message":"服务器内部错误",
             "data":error_data
-        }
+        },
+        media_type="application/json; charset=utf-8",
     )

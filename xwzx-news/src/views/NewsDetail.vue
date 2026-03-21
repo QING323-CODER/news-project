@@ -24,6 +24,37 @@
         <span>{{ newsStore.newsDetail.publishTime }}</span>
         <span>{{ newsStore.newsDetail.views }} 阅读</span>
       </div>
+
+      <van-skeleton
+        v-if="aiSummaryLoading"
+        title
+        :row="3"
+        class="ai-summary-card"
+      />
+      <div v-else-if="aiSummary && aiSummary.summary" class="ai-summary-card">
+        <div class="ai-summary-title">AI摘要</div>
+        <div class="ai-summary-text">{{ aiSummary.summary }}</div>
+        <div class="ai-summary-points" v-if="aiSummary.keyPoints?.length">
+          <div class="ai-summary-subtitle">要点</div>
+          <ul>
+            <li v-for="(p, idx) in aiSummary.keyPoints" :key="idx">{{ p }}</li>
+          </ul>
+        </div>
+        <div class="ai-summary-keywords" v-if="aiSummary.keywords?.length">
+          <div class="ai-summary-subtitle">关键词</div>
+          <div class="ai-keyword-list">
+            <van-tag
+              v-for="(k, idx) in aiSummary.keywords"
+              :key="idx"
+              plain
+              type="primary"
+              class="ai-keyword"
+            >
+              {{ k }}
+            </van-tag>
+          </div>
+        </div>
+      </div>
       
       <div class="cover" v-if="newsStore.newsDetail.image">
         <img :src="newsStore.newsDetail.image" :alt="newsStore.newsDetail.title">
@@ -58,13 +89,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useNewsStore } from '../store/modules/news'
 import { useHistoryStore } from '../store/modules/history'
 import { useFavoriteStore } from '../store/modules/favorite'
 import { useUserStore } from '../store/user'
 import { showToast } from 'vant'
+import axios from 'axios'
+import { apiConfig } from '../config/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -96,6 +129,28 @@ const goToRelatedNews = (id) => {
 const isFavorite = computed(() => {
   return favoriteStore.isFavorite(newsId.value)
 })
+
+const aiSummaryLoading = ref(false)
+const aiSummary = ref(null)
+
+const fetchAiSummary = async (id) => {
+  aiSummaryLoading.value = true
+  aiSummary.value = null
+  try {
+    const response = await axios.get(`${apiConfig.baseURL}/api/ai/summary`, {
+      params: { newsId: id }
+    })
+    if (response.data && response.data.code === 200) {
+      aiSummary.value = response.data.data
+    } else {
+      aiSummary.value = null
+    }
+  } catch (e) {
+    aiSummary.value = null
+  } finally {
+    aiSummaryLoading.value = false
+  }
+}
 
 // 切换收藏状态
 const toggleFavorite = async () => {
@@ -132,34 +187,25 @@ const toggleFavorite = async () => {
   }
 }
 
-// 组件挂载时获取新闻详情并添加到浏览历史
-onMounted(async () => {
-  await newsStore.getNewsDetail(newsId.value)
-  
-  // 添加到浏览历史
+const loadNews = async (id) => {
+  await newsStore.getNewsDetail(id)
+  fetchAiSummary(id)
+
   if (newsStore.newsDetail.id) {
-    // 先调用API记录浏览历史
     if (userStore.getLoginStatus) {
       try {
-        const result = await historyStore.addHistoryApi(newsStore.newsDetail.id);
-        console.log('记录浏览历史API结果:', result);
+        await historyStore.addHistoryApi(newsStore.newsDetail.id)
       } catch (error) {
-        console.error('记录浏览历史API失败:', error);
+        console.error('记录浏览历史API失败:', error)
       }
     }
-    
-    // 无论API是否成功，都添加到本地浏览历史
-    // historyStore.addHistory(newsStore.newsDetail);
   }
-  
-  // 加载收藏数据
+
   favoriteStore.loadFavorites()
-  
-  // 检查文章收藏状态
+
   if (userStore.getLoginStatus && newsStore.newsDetail.id) {
     const result = await favoriteStore.checkFavoriteStatusApi(newsStore.newsDetail.id)
     if (result.success && !result.isLocal) {
-      // 如果API请求成功且不是本地状态，更新本地收藏状态
       if (result.isFavorite && !favoriteStore.isFavorite(newsStore.newsDetail.id)) {
         favoriteStore.addFavorite(newsStore.newsDetail)
       } else if (!result.isFavorite && favoriteStore.isFavorite(newsStore.newsDetail.id)) {
@@ -167,7 +213,12 @@ onMounted(async () => {
       }
     }
   }
-})
+}
+
+watch(newsId, (id) => {
+  if (!id) return
+  loadNews(id)
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -218,6 +269,56 @@ onMounted(async () => {
 
 .info span {
   margin-right: 12px;
+}
+
+.ai-summary-card {
+  margin: 12px 0 16px;
+  padding: 12px;
+  background: #f7f8fa;
+  border-radius: 8px;
+}
+
+.ai-summary-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #323233;
+}
+
+.ai-summary-text {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #323233;
+}
+
+.ai-summary-subtitle {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #646566;
+}
+
+.ai-summary-points ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.ai-summary-points li {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #323233;
+}
+
+.ai-keyword-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-keyword {
+  border-radius: 14px;
 }
 
 .cover {

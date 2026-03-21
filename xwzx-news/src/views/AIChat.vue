@@ -63,8 +63,15 @@ const isLoading = ref(false);
 
 // 从配置文件获取API设置
 const apiEndpoint = ref(aiChatConfig.apiEndpoint);
-const apiKey = ref(aiChatConfig.apiKey);
-const model = ref(aiChatConfig.model);
+
+const formatSourcesMarkdown = (sources) => {
+  if (!Array.isArray(sources) || sources.length === 0) return '';
+  const lines = sources.map((s, i) => {
+    const time = s.publishTime ? `（${s.publishTime}）` : '';
+    return `- [${i + 1}] [${s.title}](/news/detail/${s.id})${time}`;
+  });
+  return `\n\n参考新闻：\n${lines.join('\n')}`;
+};
 
 // 格式化消息内容（支持Markdown）
 const formatMessage = (content) => {
@@ -76,12 +83,6 @@ const formatMessage = (content) => {
 // 发送消息
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return;
-  
-  // 检查API设置
-  if (!apiKey.value || apiKey.value === 'your-api-key-here') {
-    showToast('API Key未配置，请联系管理员');
-    return;
-  }
   
   // 添加用户消息
   const userMessage = userInput.value.trim();
@@ -110,7 +111,7 @@ const sendMessage = async () => {
   }
 };
 
-// 获取AI响应（使用SSE）
+// 获取AI响应（后端RAG问答）
 const fetchAIResponse = async (userMessage) => {
   const allMessages = messages.value
     .slice(0, -1) // 排除最后一个空的assistant消息
@@ -120,65 +121,28 @@ const fetchAIResponse = async (userMessage) => {
     const response = await fetch(apiEndpoint.value, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey.value}`,
-        'X-DashScope-SSE': 'enable' // 添加阿里云DashScope所需的SSE头
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: model.value,
-        messages: allMessages,
-        stream: true
+        question: userMessage,
+        history: allMessages
       })
     });
     
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message || `HTTP error! status: ${response.status}`);
+      throw new Error(error.message || `HTTP error! status: ${response.status}`);
     }
-    
-    // 处理SSE流
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let aiResponse = '';
-  
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-    
-    for (const line of lines) {
-      if (line.startsWith('data: ')) {
-        const data = line.slice(6);
-        if (data === '[DONE]') continue;
-        
-        try {
-          const json = JSON.parse(data);
-          // 适配阿里云DashScope的返回格式
-          const content = json.choices?.[0]?.delta?.content || 
-                         json.output?.text || 
-                         json.choices?.[0]?.message?.content || '';
-          if (content) {
-            aiResponse += content;
-            // 更新最后一条消息
-            messages.value[messages.value.length - 1].content = aiResponse;
-            await nextTick();
-            scrollToBottom();
-          }
-        } catch (e) {
-          console.error('Error parsing SSE data:', e);
-        }
-      }
+
+    const json = await response.json().catch(() => ({}));
+    if (!json || json.code !== 200) {
+      throw new Error(json?.message || '服务返回异常');
     }
-  }
-  
-  // 如果没有收到任何内容
-  if (!aiResponse) {
-    messages.value[messages.value.length - 1].content = '抱歉，我无法生成回复。请检查API设置或稍后再试。';
-  }
+
+    const answer = json?.data?.answer || '';
+    const sources = json?.data?.sources || [];
+    const finalText = (answer || '抱歉，我无法生成回复。') + formatSourcesMarkdown(sources);
+    messages.value[messages.value.length - 1].content = finalText;
   } catch (error) {
     console.error('Fetch error:', error);
     throw error;

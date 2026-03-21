@@ -7,4 +7,4 @@ def success_response(data = None, message: str = "success"):
         "message": message,
         "data": data,
     }
-    return JSONResponse(content=jsonable_encoder(content))
+    return JSONResponse(content=jsonable_encoder(content), media_type="application/json; charset=utf-8")
